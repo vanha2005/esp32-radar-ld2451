@@ -8,6 +8,7 @@
 class GpsSpeed {
 public:
     void feed(char c, uint32_t now) {
+        lastByte=now; sawByte=true;
         if (c=='$') { used=0; collecting=true; return; }
         if (!collecting || c=='\r') return;
         if (c=='\n') {
@@ -17,12 +18,26 @@ public:
         line[used++]=c;
     }
     float get(uint32_t now) const { return now-updated<=1500 ? speed : -1; }
+    float rateHz(uint32_t now) const { return now-updated<=1500 ? measuredHz : 0; }
+    const char *status(uint32_t now) const {
+        if (!sawByte || now-lastByte>1500) return "NO UART";
+        if (!received || now-updated>1500) return "NO RMC";
+        if (!validNavigation) return "NO FIX";
+        return speed>=0 ? "OK" : "NO SPEED";
+    }
 private:
+    bool sawByte=false;
+    uint32_t lastByte=0;
     char line[128]{};
     size_t used=0;
     bool collecting=false;
     float speed=-1;
     uint32_t updated=0;
+    uint32_t windowStart=0;
+    unsigned intervals=0;
+    float measuredHz=0;
+    bool received=false;
+    bool validNavigation=false;
     void parse(uint32_t now) {
         if (strncmp(line,"GPRMC,",6) && strncmp(line,"GNRMC,",6)) return;
         char *star=strchr(line,'*');
@@ -37,8 +52,18 @@ private:
             field=next; next=strchr(next,',');
             if (next) *next++=0;
         }
+        if (!received || now-updated>1500) {
+            received=true; windowStart=now; intervals=0; measuredHz=0;
+        } else {
+            ++intervals;
+            if (now-windowStart>=1000) {
+                measuredHz=1000.0f*intervals/(now-windowStart);
+                windowStart=now; intervals=0;
+            }
+        }
         updated=now; speed=-1;
-        if (strcmp(fields[2],"A") || !*fields[7]) return;
+        validNavigation = strcmp(fields[2],"A")==0;
+        if (!validNavigation || !*fields[7]) return;
         char *end;
         float knots=strtof(fields[7],&end);
         if (!*end && isfinite(knots) && knots>=0) speed=knots*1.852f;

@@ -1,0 +1,130 @@
+[
+  {
+    "id": "monitor",
+    "type": "tab",
+    "label": "Giám sát bám xe"
+  },
+  {
+    "id": "mqtt",
+    "type": "mqtt-broker",
+    "name": "Broker TLS",
+    "broker": "localhost",
+    "port": "8883",
+    "usetls": true,
+    "tls": "cert",
+    "protocolVersion": "4",
+    "autoConnect": true,
+    "cleansession": true,
+    "keepalive": "60"
+  },
+  {
+    "id": "cert",
+    "type": "tls-config",
+    "cert": "",
+    "key": "",
+    "ca": "",
+    "name": "CA broker",
+    "verifyservercert": true
+  },
+  {
+    "id": "input",
+    "type": "mqtt in",
+    "z": "monitor",
+    "name": "Telemetry",
+    "x": 100,
+    "y": 80,
+    "wires": [
+      [
+        "store"
+      ]
+    ],
+    "topic": "doan/ld2451/telemetry",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "mqtt"
+  },
+  {
+    "id": "store",
+    "type": "function",
+    "z": "monitor",
+    "name": "Kiểm tra và lưu 121 mẫu",
+    "x": 380,
+    "y": 80,
+    "wires": [],
+    "func": "let p=msg.payload;\nif (!p || msg.retain || !Number.isInteger(p.level) || p.level<0 || p.level>3 ||\n    !Number.isInteger(p.seq) || p.seq<0 || p.seq>0xffffffff ||\n    typeof p.boot_id!=='string' || typeof p.status!=='string' || !Number.isFinite(p.ts)) return;\nfor (const k of ['distance_m','speed_kmh']) {\n    if (p[k]!==null && !(Number.isFinite(p[k]) && p[k]>=0)) return;\n}\nconst rows=flow.get('rows')||[], prev=rows[rows.length-1];\nlet total=1, missing=0;\nif (prev && prev.boot_id===p.boot_id) {\n    const delta=(p.seq-prev.seq)>>>0;\n    if (!delta || delta>0x7fffffff) return;\n    total=flow.get('total')+delta;\n    missing=flow.get('missing')+delta-1;\n}\nrows.push({ts:p.ts,received:Date.now(),seq:p.seq,boot_id:p.boot_id,status:p.status,level:p.level,speed_kmh:p.speed_kmh,distance_m:p.distance_m});\nflow.set('rows',rows.slice(-121));flow.set('missing',missing);flow.set('total',total);",
+    "outputs": 0
+  },
+  {
+    "id": "index",
+    "type": "http in",
+    "z": "monitor",
+    "name": "Trang giám sát",
+    "x": 100,
+    "y": 180,
+    "wires": [
+      [
+        "html"
+      ]
+    ],
+    "method": "get",
+    "url": "/hanh-trinh/view"
+  },
+  {
+    "id": "html",
+    "type": "template",
+    "z": "monitor",
+    "name": "Dashboard",
+    "x": 330,
+    "y": 180,
+    "wires": [
+      [
+        "output"
+      ]
+    ],
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "html",
+    "syntax": "plain",
+    "template": "<!doctype html><html lang=\"vi\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Khoảng cách bám xe</title>\n<style>\n*{box-sizing:border-box}body{font:16px Inter,system-ui,sans-serif;background:#f3f5f4;color:#182723;margin:0}main{max-width:960px;margin:auto;padding:4vh 4vw}h1{font-size:clamp(24px,5vw,40px);margin:.4em 0}section{background:white;padding:20px;border:1px solid #dae2df;border-radius:12px;margin:16px 0}.metrics{display:flex;flex-wrap:wrap;gap:2em}.metric strong{display:block;font-size:2em;font-variant-numeric:tabular-nums}meter{width:10em}#state{border-left:8px solid #81918c}canvas{width:100%;height:210px;display:block}small{color:#41574e}\n</style><main><h1>Khoảng cách bám xe</h1><section id=\"state\" role=\"status\">Đang chờ dữ liệu</section>\n<section class=\"metrics\"><div class=\"metric\">Vận tốc GPS<strong id=\"v\">—</strong><meter id=\"gauge\" min=\"0\" max=\"50\" hidden></meter></div><div class=\"metric\">Cự ly phía trước<strong id=\"d\">—</strong></div></section>\n<section><h2>Hành trình gần nhất</h2><p style=\"color:#12654a\">Vận tốc (km/h)</p><canvas id=\"speed\"></canvas><p style=\"color:#295ab1\">Cự ly (m)</p><canvas id=\"distance\"></canvas><small id=\"range\"></small></section><p id=\"loss\"></p></main>\n<script>\nconst el=id=>document.getElementById(id);\nfunction plot(id,rows,key,color) {\n const canvas=el(id), width=canvas.clientWidth, height=canvas.clientHeight;\n const scale=devicePixelRatio||1; canvas.width=width*scale; canvas.height=height*scale;\n const ctx=canvas.getContext('2d'); ctx.scale(scale,scale);\n const max=Math.max(1,...rows.map(r=>r[key]||0));\n const end=rows.length?rows[rows.length-1].received:Date.now(), start=end-120000;\n ctx.fillStyle='#40574e'; ctx.fillText(max.toFixed(1),0,16);ctx.fillText('0',0,height-8);\n ctx.strokeStyle='#cedad4';ctx.strokeRect(36,12,width-43,height-26);\n let prev;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();\n for(const row of rows) {\n   const value=row[key];if(row.received<start||value===null){prev=null;continue}\n   const x=36+(row.received-start)/120000*(width-43), y=height-14-value/max*(height-26);\n   if(!prev||prev.boot_id!==row.boot_id||row.received-prev.received>2500)ctx.moveTo(x,y);else ctx.lineTo(x,y);\n   ctx.fillRect(x-1,y-1,2,2);prev=row;\n }ctx.stroke();\n}\nasync function update(){\n try{\n  const res=await fetch('./data',{cache:'no-store'});if(!res.ok)throw Error();\n  const data=await res.json(), rows=data.rows, r=rows[rows.length-1];\n  plot('speed',rows,'speed_kmh','#12654a');plot('distance',rows,'distance_m','#295ab1');\n  const fresh=r&&data.now-r.received<4000;\n  const labels=['Chưa xác định','An toàn','Cảnh báo','Nguy hiểm'];\n  el('state').textContent=fresh?labels[r.level]+' · '+r.status:(r?'Mất dữ liệu trực tiếp':'Đang chờ ESP32');\n  el('state').style.borderColor=fresh?['#81918c','#157451','#dc9c13','#c43c38'][r.level]:'#81918c';\n  el('v').textContent=fresh&&r.speed_kmh!==null?r.speed_kmh.toFixed(1)+' km/h':'—';\n  el('d').textContent=fresh&&r.distance_m!==null?r.distance_m.toFixed(2)+' m':'—';\n  el('gauge').hidden=!fresh||r.speed_kmh===null;if(!el('gauge').hidden)el('gauge').value=r.speed_kmh;\n  el('range').textContent=r?'120 giây đến '+new Date(r.ts*1000).toLocaleTimeString():'';\n  el('loss').textContent=data.total?'Thiếu '+data.missing+'/'+data.total+' bản tin ('+(100*data.missing/data.total).toFixed(1)+'%) kể từ mẫu đầu của phiên thiết bị.':'';\n }catch{el('state').textContent='Không kết nối được máy chủ';el('state').style.borderColor='#81918c';el('d').textContent=el('v').textContent='—';el('gauge').hidden=true}\n setTimeout(update,1000);\n}update();\n</script></html>",
+    "output": "str"
+  },
+  {
+    "id": "api",
+    "type": "http in",
+    "z": "monitor",
+    "name": "Số liệu",
+    "x": 100,
+    "y": 260,
+    "wires": [
+      [
+        "json"
+      ]
+    ],
+    "method": "get",
+    "url": "/hanh-trinh/data"
+  },
+  {
+    "id": "json",
+    "type": "function",
+    "z": "monitor",
+    "name": "Dữ liệu hiện tại",
+    "x": 330,
+    "y": 260,
+    "wires": [
+      [
+        "output"
+      ]
+    ],
+    "func": "msg.headers={'Cache-Control':'no-store'};\nmsg.payload={rows:flow.get('rows')||[],missing:flow.get('missing')||0,total:flow.get('total')||0,now:Date.now()};\nreturn msg;",
+    "outputs": 1
+  },
+  {
+    "id": "output",
+    "type": "http response",
+    "z": "monitor",
+    "name": "",
+    "x": 540,
+    "y": 220,
+    "wires": []
+  }
+]
