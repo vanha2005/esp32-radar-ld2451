@@ -1,0 +1,24 @@
+Báo cáo của Nguyễn Văn Hà • 23020805
+
+Tệp DOCX ở thư mục trên là nguồn biên tập. Toàn bộ hình và công thức nằm trong tài liệu. Có thể mở trực tiếp bằng Word, cập nhật các trường và xuất PDF. Để tạo lại cả Word và PDF trong thư mục mới, dùng Windows có Microsoft Word, Python 3, pywin32, python-docx và PyMuPDF. Từ thư mục nguon chạy
+
+py xuat.py <thu_muc_moi>
+
+Kiểm thử C++ dùng mã của dự án tại thư mục gốc, Zig 0.13.0 và Python 3. Từ nguon chạy
+
+py kiem_tra.py
+
+Chương trình biên dịch trong thư mục tạm và in kết quả ra terminal. Không cần kết nối ESP32. check.cpp chứa đầu vào và mức dự kiến, check.csv ghi 15 kết quả. functional.cpp và functional.csv dùng cho kiểm thử cổng giả, thời gian và thứ tự mục tiêu. Dùng Zig 0.13.0 trong PATH với lệnh py kiem_tra.py. Các tệp CSV là dữ liệu kiểm thử phần mềm.
+
+Minh chứng nằm trong ../minh_chung. Các ảnh gốc được nhận diện bằng tiền tố tên tệp.
+Hình 3.2 — 1798199627766 và 1798199627789, hai mặt bo ESP32.
+Hình 3.4 — 1798199627743 và 1798199627721, hai mặt OLED.
+Hình 3.5 — 1798192581537, 1798192581195, 1798192581263 và 1798192581139, nhãn GPS, bo và đế mở rộng.
+Hình 3.6 — 1798192581065 và 1798192581477, bên trong hộp.
+Hình 3.7 — 1798192581316 và 1798192581400, mặt trên và mặt trước.
+Hình 5.4 — vpin.png, cấu hình V0–V8. Hình 6.2 — serial.png, tín hiệu tại lần đo có NO FIX.
+
+Mốc tính từ đầu từng video riêng, không ghép thời gian giữa các bản ghi.
+Video Blynk1.mp4 — 00:27 CLEAR, 23 km/h, Vrel 22 km/h, TTC 12,6 s và 04:46 DANGER, 27 km/h, Vrel 49 km/h, TTC 0,4 s (Hình 6.3).
+Video Blynk2.mp4 — 00:00 NO TARGET 0/0, 01:30 OUTSIDE 1/0, 00:44 STALE −1/−1 (thứ tự từ trên xuống, Hình 6.1).
+Video chạy thực nghiệm.mp4 — 01:00 hộp phía trên cụm đồng hồ (Hình 3.8), 00:10 đèn đỏ, 01:50 đèn vàng, 02:50 đèn xanh (Hình 6.4).

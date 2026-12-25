@@ -1,4 +1,35 @@
 .pio/
 .vscode/
-include/secrets.h
-include/blynk_secrets.h
+.github/modernize/.runtime/
+__pycache__/
+*.py[cod]
+.venv/
+.cache/
+*.log
+*.tmp
+*.bak
+~$*
+.~lock.*#
+.DS_Store
+Thumbs.db
+
+# Cấu hình riêng. Các tệp *.example.h vẫn được theo dõi.
+secrets.h
+blynk_secrets.h
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Hồ sơ làm việc cục bộ
+/HANDOVER.md
+/Ban_so_luoc_demo_LD2451.docx
+/.ban_nop_work/
+/report_do_an_nganh/backup/
+/report_do_an_nganh/previews/
+/report_do_an_nganh/drafts/
+/report_do_an_nganh/revision*/
+/report_do_an_nganh/nguon/bien_dich.txt
